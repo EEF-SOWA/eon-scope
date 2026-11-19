@@ -115,14 +115,16 @@ impl Analyzer {
     }
 }
 
-/// One UDP datagram: `LAS1 <slot> <24 band levels in dB>`.
-pub fn packet(slot: i32, levels: &[f32; BANDS], out: &mut String) {
+/// One UDP datagram: `LAS2 <slot> <24 band levels in dB> <LUFS> <true peak dBTP> <correlation>`.
+pub fn packet(slot: i32, levels: &[f32; BANDS], meters: [f32; 3], out: &mut String) {
     use std::fmt::Write;
     out.clear();
-    let _ = write!(out, "LAS1 {slot}");
+    let _ = write!(out, "LAS2 {slot}");
     for l in levels {
         let _ = write!(out, " {l:.1}");
     }
+    let [lufs, peak, corr] = meters;
+    let _ = write!(out, " {lufs:.1} {peak:.1} {corr:.2}");
 }
 
 #[cfg(test)]
@@ -139,7 +141,9 @@ mod tests {
     }
 
     fn loudest(levels: &[f32; BANDS]) -> usize {
-        (0..BANDS).max_by(|&a, &b| levels[a].total_cmp(&levels[b])).unwrap()
+        (0..BANDS)
+            .max_by(|&a, &b| levels[a].total_cmp(&levels[b]))
+            .unwrap()
     }
 
     #[test]
@@ -188,9 +192,13 @@ mod tests {
         let mut s = String::with_capacity(256);
         let mut levels = [FLOOR_DB; BANDS];
         levels[3] = -12.25;
-        packet(7, &levels, &mut s);
+        packet(7, &levels, [-14.04, -0.96, 0.5], &mut s);
         let parts: Vec<&str> = s.split(' ').collect();
-        assert_eq!((parts[0], parts[1], parts.len()), ("LAS1", "7", 2 + BANDS));
+        assert_eq!(
+            (parts[0], parts[1], parts.len()),
+            ("LAS2", "7", 2 + BANDS + 3)
+        );
         assert_eq!(parts[5], "-12.2");
+        assert_eq!(parts[2 + BANDS..], ["-14.0", "-1.0", "0.50"]);
     }
 }

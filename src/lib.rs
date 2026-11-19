@@ -1,4 +1,5 @@
 //! LA Spectrum: a pass-through analyzer for the live-assistant app. It measures 24 band levels
+//! plus short-term loudness, true peak and stereo correlation
 //! of its track and sends them over UDP to 127.0.0.1:47123 ten times a second, tagged with the
 //! Slot parameter the app sets. Audio passes through untouched.
 
@@ -11,8 +12,10 @@ use std::time::Duration;
 use nih_plug::prelude::*;
 
 pub mod bands;
+pub mod meter;
 
 use bands::{Analyzer, BANDS};
+use meter::Meter;
 
 pub const PORT: u16 = 47123;
 
@@ -34,6 +37,8 @@ impl Default for SpectrumParams {
 /// Written by the audio thread, read by the sender thread. f32 bits per band.
 struct Shared {
     levels: [AtomicU32; BANDS],
+    /// LUFS, true peak dBTP and correlation, as f32 bits.
+    meters: [AtomicU32; 3],
     slot: AtomicI32,
     /// Bumped every block, so the sender only sends while audio is running.
     blocks: AtomicU32,
@@ -43,6 +48,7 @@ struct Shared {
 struct LaSpectrum {
     params: Arc<SpectrumParams>,
     analyzer: Analyzer,
+    meter: Meter,
     shared: Arc<Shared>,
     sender: Option<std::thread::JoinHandle<()>>,
 }
@@ -52,8 +58,14 @@ impl Default for LaSpectrum {
         Self {
             params: Arc::new(SpectrumParams::default()),
             analyzer: Analyzer::new(48_000.0),
+            meter: Meter::new(48_000.0),
             shared: Arc::new(Shared {
                 levels: std::array::from_fn(|_| AtomicU32::new(bands::FLOOR_DB.to_bits())),
+                meters: [
+                    AtomicU32::new(meter::FLOOR_DB.to_bits()),
+                    AtomicU32::new(meter::FLOOR_DB.to_bits()),
+                    AtomicU32::new(0f32.to_bits()),
+                ],
                 slot: AtomicI32::new(0),
                 blocks: AtomicU32::new(0),
                 stop: AtomicBool::new(false),
@@ -78,8 +90,11 @@ fn send_loop(shared: Arc<Shared>) {
             continue;
         }
         seen = blocks;
-        let levels: [f32; BANDS] = std::array::from_fn(|i| f32::from_bits(shared.levels[i].load(Ordering::Relaxed)));
-        bands::packet(slot, &levels, &mut text);
+        let levels: [f32; BANDS] =
+            std::array::from_fn(|i| f32::from_bits(shared.levels[i].load(Ordering::Relaxed)));
+        let meters: [f32; 3] =
+            std::array::from_fn(|i| f32::from_bits(shared.meters[i].load(Ordering::Relaxed)));
+        bands::packet(slot, &levels, meters, &mut text);
         let _ = socket.send_to(text.as_bytes(), ("127.0.0.1", PORT));
     }
 }
@@ -95,7 +110,7 @@ impl Drop for LaSpectrum {
 
 impl Plugin for LaSpectrum {
     const NAME: &'static str = "LA Spectrum";
-    const VENDOR: &'static str = "sungha";
+    const VENDOR: &'static str = "EON Audio";
     const URL: &'static str = "";
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
@@ -127,6 +142,7 @@ impl Plugin for LaSpectrum {
         _context: &mut impl InitContext<Self>,
     ) -> bool {
         self.analyzer = Analyzer::new(buffer_config.sample_rate);
+        self.meter = Meter::new(buffer_config.sample_rate);
         if self.sender.is_none() {
             let shared = self.shared.clone();
             self.sender = std::thread::Builder::new()
@@ -139,6 +155,7 @@ impl Plugin for LaSpectrum {
 
     fn reset(&mut self) {
         self.analyzer.reset();
+        self.meter.reset();
     }
 
     fn process(
@@ -151,16 +168,33 @@ impl Plugin for LaSpectrum {
         for mut frame in buffer.iter_samples() {
             let n = frame.len().max(1) as f32;
             let mut sum = 0.0;
-            for s in frame.iter_mut() {
+            let (mut l, mut r) = (0.0, 0.0);
+            for (i, s) in frame.iter_mut().enumerate() {
                 sum += *s;
+                if i == 0 {
+                    (l, r) = (*s, *s); // mono: both sides the same
+                } else if i == 1 {
+                    r = *s;
+                }
             }
             self.analyzer.push(sum / n);
+            self.meter.push(l, r);
         }
         let levels = self.analyzer.levels_db();
         for (a, l) in self.shared.levels.iter().zip(levels.iter()) {
             a.store(l.to_bits(), Ordering::Relaxed);
         }
-        self.shared.slot.store(self.params.slot.value(), Ordering::Relaxed);
+        let meters = [
+            self.meter.lufs(),
+            self.meter.true_peak_db(),
+            self.meter.correlation(),
+        ];
+        for (a, v) in self.shared.meters.iter().zip(meters.iter()) {
+            a.store(v.to_bits(), Ordering::Relaxed);
+        }
+        self.shared
+            .slot
+            .store(self.params.slot.value(), Ordering::Relaxed);
         self.shared.blocks.fetch_add(1, Ordering::Relaxed);
         ProcessStatus::Normal
     }
@@ -168,7 +202,8 @@ impl Plugin for LaSpectrum {
 
 impl Vst3Plugin for LaSpectrum {
     const VST3_CLASS_ID: [u8; 16] = *b"LASpectrumSungha";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
+        &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
 }
 
 nih_export_vst3!(LaSpectrum);
