@@ -239,7 +239,7 @@ fn header(ui: &mut Ui, setter: &ParamSetter, params: &SpectrumParams, sending: b
     let title = p.text(
         pos2(16.0, mid),
         Align2::LEFT_CENTER,
-        "LA Spectrum",
+        "EON SCOPE",
         FontId::new(VALUE, title_family()),
         TEXT,
     );

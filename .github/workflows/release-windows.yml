@@ -1,0 +1,48 @@
+name: Release Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload to
+        default: v0.1.0
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: cargo run --release -p xtask -- bundle la_spectrum --release
+
+      - name: Package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = 'EON-SCOPE-Windows-x64'
+          New-Item -ItemType Directory $stage | Out-Null
+          Copy-Item -Recurse 'target/bundled/EON SCOPE.vst3' $stage
+          Copy-Item LICENSE, docs/INSTALL.txt $stage
+          Compress-Archive $stage "$stage.zip"
+
+      - name: Upload to the release
+        run: |
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:TAG --target $env:GITHUB_SHA --title "EON SCOPE $env:TAG" --generate-notes
+          }
+          # Upload decides the result: another job may have created the release in between.
+          gh release upload $env:TAG 'EON-SCOPE-Windows-x64.zip' --clobber
+          exit $LASTEXITCODE

@@ -1,4 +1,4 @@
-//! LA Spectrum: a pass-through analyzer for the live-assistant app. It measures 24 band levels
+//! EON SCOPE: a pass-through analyzer for the live-assistant app. It measures 24 band levels
 //! plus short-term loudness, true peak and stereo correlation
 //! of its track and sends them over UDP to 127.0.0.1:47123 ten times a second, tagged with the
 //! Slot parameter the app sets. Audio passes through untouched.
@@ -132,9 +132,9 @@ impl Drop for LaSpectrum {
 }
 
 impl Plugin for LaSpectrum {
-    const NAME: &'static str = "LA Spectrum";
+    const NAME: &'static str = "EON SCOPE";
     const VENDOR: &'static str = "EON Audio";
-    const URL: &'static str = "";
+    const URL: &'static str = "https://github.com/EEF-SOWA/eon-scope";
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 

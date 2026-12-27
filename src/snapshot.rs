@@ -1,5 +1,5 @@
 //! Renders the real editor without a window: it lays the UI out with egui, rasterizes the
-//! triangles in software and compares the result with `docs/la-spectrum-ui.png`.
+//! triangles in software and compares the result with `docs/eon-scope-ui.png`.
 //! `UPDATE_SCREENSHOT=1 cargo test screenshot` rewrites that file.
 
 use std::fs::File;
@@ -17,7 +17,7 @@ use crate::bands::BANDS;
 use crate::editor::{self, View, HEIGHT, WIDTH};
 use crate::{Shared, SpectrumParams};
 
-const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/docs/la-spectrum-ui.png");
+const PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/docs/eon-scope-ui.png");
 
 /// A full mix: bass-heavy, a dip in the low mids, falling highs.
 const MIX: [f32; BANDS] = [
