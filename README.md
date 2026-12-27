@@ -1,5 +1,7 @@
 # LA Spectrum
 
+**English** | [한국어](README.ko.md)
+
 <p align="center"><img src="docs/la-spectrum-ui.png" width="800" alt="LA Spectrum editor: 24-band spectrum with peak-hold markers above short-term loudness, true peak and stereo correlation meters"></p>
 
 A pass-through VST3 analyzer, written in Rust. It shows a 24-band spectrum, short-term loudness, true peak and stereo correlation for its track, and streams the same readings over local UDP so another program on your computer can follow the mix.
