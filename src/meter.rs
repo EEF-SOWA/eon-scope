@@ -1,6 +1,6 @@
 //! Loudness, true peak and stereo correlation of one track, allocation-free so `push` runs on
-//! the audio thread. The K-weighting and the 4x true-peak interpolator come from
-//! ~/dev/ai-mastering/dsp (analysis.rs, chain.rs). Loudness is an ungated ~3 s average with
+//! the audio thread. The K-weighting and the 4x true-peak interpolator are
+//! shared with other EON Audio meters. Loudness is an ungated ~3 s average with
 //! RBJ-derived BS.1770 filters: an estimate for mixing, not a certified meter.
 
 use std::f32::consts::{PI, TAU};
