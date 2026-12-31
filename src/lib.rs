@@ -228,7 +228,7 @@ impl Plugin for LaSpectrum {
 }
 
 impl Vst3Plugin for LaSpectrum {
-    const VST3_CLASS_ID: [u8; 16] = *b"LASpectrumSungha";
+    const VST3_CLASS_ID: [u8; 16] = *b"EonScope00000001";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
 }
